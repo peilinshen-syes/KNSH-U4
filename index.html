@@ -1,0 +1,1118 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>學科單字大冒險 Subject Word Adventure</title>
+    <!-- 引入 Tailwind CSS 與 FontAwesome 圖標 -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+    
+    <style>
+        body {
+            font-family: 'Inter', 'Noto Sans TC', sans-serif;
+            background: radial-gradient(circle at top, #1e1b4b 0%, #0f172a 100%);
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+        /* 3D 卡片翻轉效果 */
+        .card-inner {
+            transition: transform 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+            transform-style: preserve-3d;
+        }
+        .card-flipped {
+            transform: rotateY(180deg);
+        }
+        .card-front, .card-back {
+            backface-visibility: hidden;
+            -webkit-backface-visibility: hidden;
+        }
+        .card-back {
+            transform: rotateY(180deg);
+        }
+        /* 迷宮動畫 */
+        @keyframes pulse-glow {
+            0%, 100% { opacity: 0.6; transform: scale(1); }
+            50% { opacity: 1; transform: scale(1.05); }
+        }
+        .glow-effect {
+            animation: pulse-glow 2s infinite ease-in-out;
+        }
+        /* 飄浮虛擬按鍵 */
+        .dpad-btn:active {
+            transform: scale(0.9);
+            background-color: #4f46e5;
+        }
+    </style>
+</head>
+<body class="text-slate-100 flex flex-col justify-between">
+
+    <!-- 頂部導覽列與遊戲標題 -->
+    <header class="w-full max-w-6xl mx-auto px-4 pt-6 pb-2">
+        <div class="flex flex-col md:flex-row justify-between items-center bg-slate-800/60 backdrop-blur-md rounded-2xl p-4 border border-slate-700/50 shadow-xl gap-4">
+            <div class="flex items-center gap-3">
+                <div class="bg-indigo-600 p-2.5 rounded-xl text-white shadow-lg shadow-indigo-500/30">
+                    <i class="fa-solid fa-graduation-cap text-2xl animate-bounce"></i>
+                </div>
+                <div>
+                    <h1 class="text-xl md:text-2xl font-black bg-gradient-to-r from-indigo-400 via-pink-400 to-yellow-300 bg-clip-text text-transparent">
+                        學科單字大冒險
+                    </h1>
+                    <p class="text-xs text-slate-400 font-semibold tracking-wider uppercase">Subject Word Adventure</p>
+                </div>
+            </div>
+            
+            <!-- 模式切換按鈕 -->
+            <div class="flex bg-slate-900/80 p-1.5 rounded-xl border border-slate-800 gap-1 w-full md:w-auto">
+                <button onclick="switchTab('flashcard')" id="tab-flashcard" class="tab-btn flex-1 md:flex-initial px-4 py-2 rounded-lg text-sm font-bold flex items-center justify-center gap-2 transition-all duration-300 bg-indigo-600 text-white shadow-md">
+                    <i class="fa-solid fa-id-card"></i> 閃卡
+                </button>
+                <button onclick="switchTab('matchup')" id="tab-matchup" class="tab-btn flex-1 md:flex-initial px-4 py-2 rounded-lg text-sm font-bold flex items-center justify-center gap-2 transition-all duration-300 text-slate-400 hover:text-white">
+                    <i class="fa-solid fa-puzzle-piece"></i> 趣味配對
+                </button>
+                <button onclick="switchTab('maze')" id="tab-maze" class="tab-btn flex-1 md:flex-initial px-4 py-2 rounded-lg text-sm font-bold flex items-center justify-center gap-2 transition-all duration-300 text-slate-400 hover:text-white">
+                    <i class="fa-solid fa-ghost"></i> 迷宮追逐
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- 主要內容區 -->
+    <main class="flex-grow flex items-center justify-center px-4 py-6 w-full max-w-6xl mx-auto">
+        
+        <!-- ==================== 1. 單字閃卡模式 ==================== -->
+        <section id="sect-flashcard" class="w-full max-w-md mx-auto flex flex-col items-center gap-6">
+            <div class="text-center">
+                <h2 class="text-xl font-bold text-indigo-300 flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-circle-info"></i> 單字預習卡片
+                </h2>
+                <p class="text-sm text-slate-400 mt-1">點擊卡片可翻面，聆聽正確英語發音</p>
+            </div>
+
+            <!-- 閃卡本體 -->
+            <div class="w-full aspect-[4/3] cursor-pointer perspective" onclick="flipFlashcard()">
+                <div id="flashcard-inner" class="card-inner relative w-full h-full rounded-3xl shadow-2xl transition-all duration-500">
+                    
+                    <!-- 卡片正面 (英文單字) -->
+                    <div class="card-front absolute inset-0 bg-gradient-to-br from-indigo-900/90 to-slate-900 border-2 border-indigo-500/40 rounded-3xl p-6 flex flex-col justify-between items-center backdrop-blur-md">
+                        <div class="w-full flex justify-between items-center">
+                            <span class="text-xs font-semibold px-2.5 py-1 bg-indigo-500/20 text-indigo-300 rounded-full border border-indigo-500/30">
+                                <span id="card-index-front">1</span>/8
+                            </span>
+                            <button onclick="speakWord(event)" class="w-10 h-10 rounded-full bg-indigo-600 hover:bg-indigo-500 text-white flex items-center justify-center shadow-lg hover:scale-110 transition-transform">
+                                <i class="fa-solid fa-volume-high text-lg animate-pulse"></i>
+                            </button>
+                        </div>
+                        
+                        <div class="flex flex-col items-center gap-4">
+                            <div id="card-emoji" class="text-6xl filter drop-shadow-md">🎨</div>
+                            <h3 id="card-word" class="text-4xl font-extrabold tracking-wide text-white drop-shadow-lg">art</h3>
+                        </div>
+
+                        <div class="text-xs text-indigo-300/80 font-medium flex items-center gap-1.5 animate-bounce">
+                            <i class="fa-solid fa-rotate"></i> 點選卡片查看中文與描述
+                        </div>
+                    </div>
+
+                    <!-- 卡片背面 (中文說明) -->
+                    <div class="card-back absolute inset-0 bg-gradient-to-br from-slate-900 to-emerald-950 border-2 border-emerald-500/40 rounded-3xl p-6 flex flex-col justify-between items-center backdrop-blur-md">
+                        <div class="w-full flex justify-between items-center">
+                            <span class="text-xs font-semibold px-2.5 py-1 bg-emerald-500/20 text-emerald-300 rounded-full border border-emerald-500/30">
+                                <span id="card-index-back">1</span>/8
+                            </span>
+                            <span class="text-xs text-emerald-400 font-bold bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/20">學科中文解釋</span>
+                        </div>
+                        
+                        <div class="flex flex-col items-center gap-4 text-center px-4">
+                            <h3 id="card-chinese" class="text-3xl font-bold text-emerald-300">藝術；美術；畫畫</h3>
+                            <p id="card-desc" class="text-sm text-slate-300 font-medium leading-relaxed bg-slate-950/40 p-3 rounded-xl border border-slate-800 w-full">
+                                透過水彩、黏土或畫筆，揮灑無限的創意與想像力！
+                            </p>
+                        </div>
+
+                        <div class="text-xs text-emerald-300/80 font-medium flex items-center gap-1.5">
+                            <i class="fa-solid fa-rotate"></i> 點選卡片返回正面
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+
+            <!-- 控制列 -->
+            <div class="flex items-center gap-4 w-full">
+                <button onclick="prevFlashcard()" class="flex-1 py-3 px-5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-xl font-bold transition-all border border-slate-700 flex items-center justify-center gap-2 shadow-lg">
+                    <i class="fa-solid fa-arrow-left"></i> 上一張
+                </button>
+                <button onclick="nextFlashcard()" class="flex-1 py-3 px-5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl font-bold transition-all flex items-center justify-center gap-2 shadow-lg shadow-indigo-600/20">
+                    下一張 <i class="fa-solid fa-arrow-right"></i>
+                </button>
+            </div>
+        </section>
+
+        <!-- ==================== 2. 趣味配對模式 ==================== -->
+        <section id="sect-matchup" class="w-full max-w-4xl hidden flex flex-col gap-6">
+            <div class="text-center max-w-md mx-auto">
+                <h2 class="text-2xl font-black text-pink-400 flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-puzzle-piece animate-spin"></i> 趣味配對挑戰
+                </h2>
+                <p class="text-sm text-slate-400 mt-2">請點擊左側的「英文單字」，再點擊右側相對應的「中文描述或圖示」進行配對！</p>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-8 items-stretch">
+                <!-- 左側：英文單字 -->
+                <div class="flex flex-col gap-3" id="match-english-column">
+                    <h3 class="text-center font-bold text-slate-400 uppercase tracking-widest text-xs py-1 border-b border-slate-800">ENGLISH WORDS</h3>
+                    <!-- 單字按鈕由 JS 動態生成 -->
+                </div>
+
+                <!-- 右側：中文描述 -->
+                <div class="flex flex-col gap-3" id="match-chinese-column">
+                    <h3 class="text-center font-bold text-slate-400 uppercase tracking-widest text-xs py-1 border-b border-slate-800">CHINESE DESCRIPTION</h3>
+                    <!-- 描述按鈕由 JS 動態生成 -->
+                </div>
+            </div>
+
+            <!-- 底部進度與重玩按鈕 -->
+            <div class="flex flex-col sm:flex-row justify-between items-center bg-slate-900/60 p-4 rounded-2xl border border-slate-800 gap-4 mt-4">
+                <div class="flex items-center gap-4">
+                    <div class="text-sm">
+                        完成進度：<span id="match-progress" class="font-extrabold text-indigo-400 text-lg">0 / 8</span>
+                    </div>
+                    <div class="h-3 w-40 bg-slate-800 rounded-full overflow-hidden">
+                        <div id="match-progress-bar" class="h-full bg-gradient-to-r from-indigo-500 to-pink-500 transition-all duration-300 w-0"></div>
+                    </div>
+                </div>
+                <button onclick="resetMatchUp()" class="px-5 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold rounded-xl text-sm transition-all border border-slate-700 flex items-center gap-2">
+                    <i class="fa-solid fa-rotate-right"></i> 重新洗牌
+                </button>
+            </div>
+        </section>
+
+        <!-- ==================== 3. 迷宮追逐戰模式 ==================== -->
+        <section id="sect-maze" class="w-full max-w-4xl hidden flex flex-col gap-4">
+            <!-- 迷宮頂部資訊列 -->
+            <div class="grid grid-cols-3 items-center bg-slate-900/80 p-3 rounded-2xl border border-slate-800 gap-2">
+                <div class="flex items-center gap-2 pl-2">
+                    <span class="text-xs text-slate-400 font-bold hidden sm:inline">分數</span>
+                    <span id="maze-score" class="text-xl font-black text-yellow-400">0</span>
+                </div>
+                <div class="text-center">
+                    <span id="maze-timer" class="text-sm font-semibold text-slate-300 font-mono bg-slate-950 px-3 py-1 rounded-full border border-slate-800">
+                        時間: 00s
+                    </span>
+                </div>
+                <div class="flex justify-end gap-1.5 pr-2" id="maze-lives-container">
+                    <!-- 生命值紅心 -->
+                    <i class="fa-solid fa-heart text-pink-500 text-sm sm:text-lg"></i>
+                    <i class="fa-solid fa-heart text-pink-500 text-sm sm:text-lg"></i>
+                    <i class="fa-solid fa-heart text-pink-500 text-sm sm:text-lg"></i>
+                </div>
+            </div>
+
+            <!-- 主遊戲區：左側迷宮，右側任務與操作說明 -->
+            <div class="flex flex-col lg:flex-row gap-6 items-stretch">
+                <!-- 迷宮 Canvas 容器 -->
+                <div class="flex-grow flex flex-col items-center bg-slate-950 p-4 rounded-3xl border border-indigo-950 relative overflow-hidden group shadow-2xl">
+                    <!-- 目前要抓取的任務描述 -->
+                    <div class="w-full mb-3 bg-indigo-950/80 border border-indigo-800/60 p-3 rounded-xl text-center">
+                        <p class="text-xs text-indigo-300 font-bold uppercase tracking-wider">🏃 尋找對應學科英文單字門！</p>
+                        <h3 id="maze-quest-desc" class="text-lg md:text-xl font-extrabold text-white mt-0.5">
+                            國語；中文。
+                        </h3>
+                    </div>
+
+                    <!-- 遊戲 Canvas -->
+                    <div class="relative w-full max-w-[480px] aspect-square flex items-center justify-center">
+                        <canvas id="maze-canvas" class="bg-slate-950 rounded-xl shadow-inner cursor-none w-full h-full"></canvas>
+                        
+                        <!-- 蓋板：開始與結束畫面 -->
+                        <div id="maze-overlay" class="absolute inset-0 bg-slate-950/90 backdrop-blur-sm rounded-xl flex flex-col items-center justify-center text-center p-6">
+                            <div class="bg-indigo-600/20 p-4 rounded-full border border-indigo-500/30 mb-4 animate-bounce">
+                                <i class="fa-solid fa-gamepad text-4xl text-indigo-400"></i>
+                            </div>
+                            <h4 id="maze-overlay-title" class="text-2xl font-black mb-2">學科學科 迷宮大追逐！</h4>
+                            <p id="maze-overlay-desc" class="text-sm text-slate-400 max-w-xs mb-6 leading-relaxed">
+                                使用虛擬方向盤或鍵盤【方向鍵】，控制你的學科小英雄前往正確英文單字的彩色門，並躲避幽靈！
+                            </p>
+                            <button onclick="startMazeGame()" class="px-8 py-3 bg-indigo-600 hover:bg-indigo-500 text-white font-black rounded-2xl shadow-lg shadow-indigo-500/30 transition-all hover:scale-105">
+                                開始挑戰 <i class="fa-solid fa-play ml-1"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 右側：手機行動端虛擬按盤 (D-Pad) + 玩法說明 -->
+                <div class="w-full lg:w-72 flex flex-col justify-between gap-4">
+                    <!-- 操作引導與單字速記表 -->
+                    <div class="bg-slate-900/60 p-4 rounded-2xl border border-slate-800 flex-grow">
+                        <h4 class="text-sm font-bold text-slate-300 mb-3 border-b border-slate-800 pb-1 flex items-center gap-1.5">
+                            <i class="fa-solid fa-circle-question text-indigo-400"></i> 遊戲提示
+                        </h4>
+                        <ul class="text-xs text-slate-400 space-y-2 leading-relaxed">
+                            <li><span class="text-emerald-400 font-semibold">【你】</span>：黃色圓形微笑冒險家 <span class="bg-slate-800 px-1 py-0.5 rounded">😄</span></li>
+                            <li><span class="text-rose-400 font-semibold">【小幽靈】</span>：巡邏中的紅色幽靈 <span class="bg-slate-800 px-1 py-0.5 rounded">👻</span></li>
+                            <li><span class="text-yellow-400 font-semibold">【單字彩色門】</span>：迷宮角落有4個英文單字，請走進符合畫面上方描述的那個門！</li>
+                        </ul>
+                    </div>
+
+                    <!-- 虛擬搖桿 (D-Pad) 專為手機優化 -->
+                    <div class="bg-slate-900/80 p-4 rounded-2xl border border-slate-800 flex flex-col items-center">
+                        <span class="text-xs text-slate-500 font-bold mb-3 uppercase tracking-wider block">手機專用虛擬方向盤</span>
+                        <div class="relative w-36 h-36">
+                            <!-- 上 -->
+                            <button id="btn-up" class="dpad-btn absolute top-0 left-12 w-12 h-12 bg-slate-800 hover:bg-indigo-600 active:scale-95 text-slate-200 rounded-xl border border-slate-700 flex items-center justify-center transition-all shadow-md">
+                                <i class="fa-solid fa-chevron-up text-lg"></i>
+                            </button>
+                            <!-- 左 -->
+                            <button id="btn-left" class="dpad-btn absolute top-12 left-0 w-12 h-12 bg-slate-800 hover:bg-indigo-600 active:scale-95 text-slate-200 rounded-xl border border-slate-700 flex items-center justify-center transition-all shadow-md">
+                                <i class="fa-solid fa-chevron-left text-lg"></i>
+                            </button>
+                            <!-- 中間裝飾圓圈 -->
+                            <div class="absolute top-12 left-12 w-12 h-12 bg-slate-950 rounded-xl border border-slate-800 flex items-center justify-center">
+                                <div class="w-4 h-4 rounded-full bg-indigo-500 animate-ping"></div>
+                            </div>
+                            <!-- 右 -->
+                            <button id="btn-right" class="dpad-btn absolute top-12 right-0 w-12 h-12 bg-slate-800 hover:bg-indigo-600 active:scale-95 text-slate-200 rounded-xl border border-slate-700 flex items-center justify-center transition-all shadow-md">
+                                <i class="fa-solid fa-chevron-right text-lg"></i>
+                            </button>
+                            <!-- 下 -->
+                            <button id="btn-down" class="dpad-btn absolute bottom-0 left-12 w-12 h-12 bg-slate-800 hover:bg-indigo-600 active:scale-95 text-slate-200 rounded-xl border border-slate-700 flex items-center justify-center transition-all shadow-md">
+                                <i class="fa-solid fa-chevron-down text-lg"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- 模態視窗：配對成功或挑戰完成 -->
+    <div id="success-modal" class="fixed inset-0 bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-4 z-50 hidden">
+        <div class="bg-gradient-to-br from-indigo-950 to-slate-900 border border-indigo-500/30 rounded-3xl p-8 max-w-sm w-full text-center shadow-2xl transform scale-95 transition-all duration-300">
+            <div class="w-20 h-20 bg-emerald-500/20 text-emerald-400 rounded-full flex items-center justify-center mx-auto mb-4 border border-emerald-500/30">
+                <i class="fa-solid fa-trophy text-4xl animate-bounce"></i>
+            </div>
+            <h3 class="text-2xl font-black text-white">太棒了！挑戰成功</h3>
+            <p id="modal-desc" class="text-sm text-slate-400 mt-2 mb-6 leading-relaxed">
+                你已經學會了所有的學門單字！太厲害了！
+            </p>
+            <button onclick="closeModal()" class="w-full py-3 bg-indigo-600 hover:bg-indigo-500 text-white font-extrabold rounded-2xl shadow-lg shadow-indigo-500/30 transition-transform active:scale-95">
+                好棒，我知道了！
+            </button>
+        </div>
+    </div>
+
+    <!-- 頁尾 -->
+    <footer class="w-full max-w-6xl mx-auto px-4 py-6 text-center text-xs text-slate-500 border-t border-slate-800/60 mt-8">
+        <p>© 2026 學科單字大冒險互動網頁遊戲 - 專為學科英語設計</p>
+        <p class="mt-1 text-[10px]">科學 (science) 的 "c" 記得千萬不要漏掉哦！</p>
+    </footer>
+
+    <script>
+        /*=========================================
+        // 核心題庫數據設計
+        =========================================*/
+        const wordData = [
+            { word: "Chinese", chinese: "國語；中文", emoji: "🏮", desc: "我們的母語！學習識字、寫作，閱讀優美的古文與故事。" },
+            { word: "math", chinese: "123 數字、計算", emoji: "📐", desc: "加減乘除的數字世界，還有三角形、正方形等有趣的幾何圖形！" },
+            { word: "PE", chinese: "體育 (Physical Education)", emoji: "⚽", desc: "到操場跑步、踢球，鍛鍊強健的體魄，享受流汗的快樂！" },
+            { word: "art", chinese: "藝術；美術；畫畫", emoji: "🎨", desc: "拿起畫筆、黏土與剪刀，盡情發揮創意，創作色彩繽紛的作品！" },
+            { word: "science", chinese: "自然科學；實驗", emoji: "🧪", desc: "探索大自然與宇宙的奧秘，動手做科學實驗。注意「c」不要漏掉喔！" },
+            { word: "social studies", chinese: "社會；地理；歷史", emoji: "🗺️", desc: "探索我們居住的地球，了解社會運作與古人的歷史故事。" },
+            { word: "music", chinese: "音樂；唱跳", emoji: "🎵", desc: "學習看樂譜、吹直笛、唱歌跳舞，感受音樂帶來的快樂節奏！" },
+            { word: "English", chinese: "英語；ABC", emoji: "🔤", desc: "學習世界通用的語言，從 A 到 Z，開啟與世界交流的窗口！" }
+        ];
+
+        /*=========================================
+        // 簡易 Web Audio API 音效產生器
+        =========================================*/
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        
+        function playSound(type) {
+            try {
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+
+                if (type === "success") {
+                    // 答對的高音雙音符
+                    osc.frequency.setValueAtTime(523.25, audioCtx.currentTime); // C5
+                    osc.frequency.setValueAtTime(659.25, audioCtx.currentTime + 0.15); // E5
+                    gain.gain.setValueAtTime(0.15, audioCtx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.4);
+                    osc.start();
+                    osc.stop(audioCtx.currentTime + 0.4);
+                } else if (type === "wrong") {
+                    // 答錯的低沈嗡嗡聲
+                    osc.type = "sawtooth";
+                    osc.frequency.setValueAtTime(150, audioCtx.currentTime);
+                    osc.frequency.exponentialRampToValueAtTime(80, audioCtx.currentTime + 0.3);
+                    gain.gain.setValueAtTime(0.2, audioCtx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.3);
+                    osc.start();
+                    osc.stop(audioCtx.currentTime + 0.3);
+                } else if (type === "click") {
+                    // 一般點擊
+                    osc.frequency.setValueAtTime(800, audioCtx.currentTime);
+                    osc.frequency.exponentialRampToValueAtTime(400, audioCtx.currentTime + 0.1);
+                    gain.gain.setValueAtTime(0.1, audioCtx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.1);
+                    osc.start();
+                    osc.stop(audioCtx.currentTime + 0.1);
+                } else if (type === "win") {
+                    // 通關琶音
+                    const now = audioCtx.currentTime;
+                    const notes = [261.63, 329.63, 392.00, 523.25, 659.25, 783.99, 1046.50];
+                    notes.forEach((freq, index) => {
+                        const o = audioCtx.createOscillator();
+                        const g = audioCtx.createGain();
+                        o.connect(g);
+                        g.connect(audioCtx.destination);
+                        o.frequency.setValueAtTime(freq, now + index * 0.08);
+                        g.gain.setValueAtTime(0.1, now + index * 0.08);
+                        g.gain.exponentialRampToValueAtTime(0.01, now + index * 0.08 + 0.3);
+                        o.start(now + index * 0.08);
+                        o.stop(now + index * 0.08 + 0.3);
+                    });
+                }
+            } catch (e) {
+                console.log("Audio API is waiting for user interaction to unlock.");
+            }
+        }
+
+        // 語音朗讀
+        function speakWord(event) {
+            if (event) event.stopPropagation();
+            const currentItem = wordData[currentFlashcardIndex];
+            const utterance = new SpeechSynthesisUtterance(currentItem.word);
+            utterance.lang = "en-US";
+            utterance.rate = 0.85;
+            window.speechSynthesis.speak(utterance);
+        }
+
+        /*=========================================
+        // 核心切換分頁功能
+        =========================================*/
+        function switchTab(tabName) {
+            playSound("click");
+            // 隱藏全部模式
+            document.getElementById("sect-flashcard").classList.add("hidden");
+            document.getElementById("sect-matchup").classList.add("hidden");
+            document.getElementById("sect-maze").classList.add("hidden");
+
+            // 移除全部 Tab 選中樣式
+            const tabs = ["flashcard", "matchup", "maze"];
+            tabs.forEach(t => {
+                const btn = document.getElementById(`tab-${t}`);
+                btn.className = "tab-btn flex-1 md:flex-initial px-4 py-2 rounded-lg text-sm font-bold flex items-center justify-center gap-2 transition-all duration-300 text-slate-400 hover:text-white";
+            });
+
+            // 顯示當前與上色
+            document.getElementById(`sect-${tabName}`).classList.remove("hidden");
+            const activeBtn = document.getElementById(`tab-${tabName}`);
+            activeBtn.className = "tab-btn flex-1 md:flex-initial px-4 py-2 rounded-lg text-sm font-bold flex items-center justify-center gap-2 transition-all duration-300 bg-indigo-600 text-white shadow-md";
+
+            // 額外重置或載入特定遊戲
+            if (tabName === "matchup") {
+                resetMatchUp();
+            } else if (tabName === "maze") {
+                resetMazeMode();
+            }
+        }
+
+        /*=========================================
+        // 模態視窗控制
+        =========================================*/
+        function showModal(text) {
+            document.getElementById("modal-desc").innerText = text;
+            const modal = document.getElementById("success-modal");
+            modal.classList.remove("hidden");
+            setTimeout(() => {
+                modal.firstElementChild.classList.remove("scale-95");
+                modal.firstElementChild.classList.add("scale-100");
+            }, 50);
+        }
+
+        function closeModal() {
+            playSound("click");
+            const modal = document.getElementById("success-modal");
+            modal.firstElementChild.classList.remove("scale-100");
+            modal.firstElementChild.classList.add("scale-95");
+            setTimeout(() => {
+                modal.classList.add("hidden");
+            }, 200);
+        }
+
+        /*=========================================
+        // 1. 單字閃卡邏輯
+        =========================================*/
+        let currentFlashcardIndex = 0;
+        let isCardFlipped = false;
+
+        function updateFlashcardUI() {
+            const currentItem = wordData[currentFlashcardIndex];
+            
+            // 正面
+            document.getElementById("card-index-front").innerText = currentFlashcardIndex + 1;
+            document.getElementById("card-emoji").innerText = currentItem.emoji;
+            document.getElementById("card-word").innerText = currentItem.word;
+
+            // 背面
+            document.getElementById("card-index-back").innerText = currentFlashcardIndex + 1;
+            document.getElementById("card-chinese").innerText = currentItem.chinese;
+            document.getElementById("card-desc").innerText = currentItem.desc;
+
+            // 如果已經是翻轉狀態，先翻回來，再改數據 (預防視覺穿幫)
+            if (isCardFlipped) {
+                document.getElementById("flashcard-inner").classList.remove("card-flipped");
+                isCardFlipped = false;
+            }
+        }
+
+        function flipFlashcard() {
+            playSound("click");
+            const inner = document.getElementById("flashcard-inner");
+            if (isCardFlipped) {
+                inner.classList.remove("card-flipped");
+                isCardFlipped = false;
+            } else {
+                inner.classList.add("card-flipped");
+                isCardFlipped = true;
+                // 自動朗讀單字
+                setTimeout(() => {
+                    speakWord();
+                }, 200);
+            }
+        }
+
+        function nextFlashcard() {
+            playSound("click");
+            currentFlashcardIndex = (currentFlashcardIndex + 1) % wordData.length;
+            updateFlashcardUI();
+        }
+
+        function prevFlashcard() {
+            playSound("click");
+            currentFlashcardIndex = (currentFlashcardIndex - 1 + wordData.length) % wordData.length;
+            updateFlashcardUI();
+        }
+
+        /*=========================================
+        // 2. 趣味配對邏輯
+        =========================================*/
+        let selectedWordBtn = null;
+        let selectedDescBtn = null;
+        let matchedCount = 0;
+
+        function resetMatchUp() {
+            matchedCount = 0;
+            selectedWordBtn = null;
+            selectedDescBtn = null;
+            document.getElementById("match-progress").innerText = `0 / ${wordData.length}`;
+            document.getElementById("match-progress-bar").style.width = "0%";
+
+            // 準備打亂的單字數組
+            const engList = [...wordData].sort(() => Math.random() - 0.5);
+            const zhList = [...wordData].sort(() => Math.random() - 0.5);
+
+            const engCol = document.getElementById("match-english-column");
+            const zhCol = document.getElementById("match-chinese-column");
+
+            // 保留標題，清空其餘內容
+            engCol.innerHTML = `<h3 class="text-center font-bold text-slate-400 uppercase tracking-widest text-xs py-1 border-b border-slate-800">ENGLISH WORDS</h3>`;
+            zhCol.innerHTML = `<h3 class="text-center font-bold text-slate-400 uppercase tracking-widest text-xs py-1 border-b border-slate-800">CHINESE DESCRIPTION</h3>`;
+
+            // 生成英文按鈕
+            engList.forEach(item => {
+                const btn = document.createElement("button");
+                btn.className = "flex justify-between items-center bg-slate-800 hover:bg-slate-700 text-slate-200 p-4 rounded-xl border border-slate-700/60 transition-all font-bold text-left shadow-md outline-none w-full";
+                btn.dataset.word = item.word;
+                btn.innerHTML = `
+                    <span>${item.word}</span>
+                    <i class="fa-solid fa-circle text-[8px] text-slate-600"></i>
+                `;
+                btn.onclick = () => selectWord(btn);
+                engCol.appendChild(btn);
+            });
+
+            // 生成中文按鈕
+            zhList.forEach(item => {
+                const btn = document.createElement("button");
+                btn.className = "flex justify-between items-center bg-slate-800 hover:bg-slate-700 text-slate-200 p-4 rounded-xl border border-slate-700/60 transition-all text-sm font-semibold text-left shadow-md outline-none w-full";
+                btn.dataset.word = item.word; // 配對基準是用同個英文單字名稱
+                btn.innerHTML = `
+                    <div class="flex items-center gap-2">
+                        <span class="text-lg">${item.emoji}</span>
+                        <span>${item.chinese}</span>
+                    </div>
+                    <i class="fa-solid fa-circle text-[8px] text-slate-600"></i>
+                `;
+                btn.onclick = () => selectDesc(btn);
+                zhCol.appendChild(btn);
+            });
+        }
+
+        function selectWord(btn) {
+            playSound("click");
+            if (btn.classList.contains("bg-emerald-600/30")) return; // 已配對成功則略過
+
+            // 清除之前的選中樣式
+            if (selectedWordBtn) {
+                selectedWordBtn.classList.remove("border-indigo-400", "bg-indigo-950/40");
+            }
+
+            selectedWordBtn = btn;
+            btn.classList.add("border-indigo-400", "bg-indigo-950/40");
+
+            checkMatch();
+        }
+
+        function selectDesc(btn) {
+            playSound("click");
+            if (btn.classList.contains("bg-emerald-600/30")) return;
+
+            // 清除之前的選中樣式
+            if (selectedDescBtn) {
+                selectedDescBtn.classList.remove("border-pink-400", "bg-pink-950/40");
+            }
+
+            selectedDescBtn = btn;
+            btn.classList.add("border-pink-400", "bg-pink-950/40");
+
+            checkMatch();
+        }
+
+        function checkMatch() {
+            if (!selectedWordBtn || !selectedDescBtn) return;
+
+            const word = selectedWordBtn.dataset.word;
+            const descWord = selectedDescBtn.dataset.word;
+
+            if (word === descWord) {
+                // 配對成功！
+                playSound("success");
+                
+                // 套用成功樣式
+                selectedWordBtn.className = "flex justify-between items-center bg-emerald-600/20 text-emerald-300 p-4 rounded-xl border-2 border-emerald-500/50 font-bold text-left shadow-md cursor-default pointer-events-none w-full";
+                selectedWordBtn.querySelector('i').className = "fa-solid fa-circle-check text-emerald-400 text-sm";
+                
+                selectedDescBtn.className = "flex justify-between items-center bg-emerald-600/20 text-emerald-300 p-4 rounded-xl border-2 border-emerald-500/50 font-semibold text-left shadow-md cursor-default pointer-events-none w-full";
+                selectedDescBtn.querySelector('i').className = "fa-solid fa-circle-check text-emerald-400 text-sm";
+
+                matchedCount++;
+                const progressPercent = (matchedCount / wordData.length) * 100;
+                document.getElementById("match-progress").innerText = `${matchedCount} / ${wordData.length}`;
+                document.getElementById("match-progress-bar").style.width = `${progressPercent}%`;
+
+                // 重置選中指針
+                selectedWordBtn = null;
+                selectedDescBtn = null;
+
+                // 檢查是否全對
+                if (matchedCount === wordData.length) {
+                    playSound("win");
+                    setTimeout(() => {
+                        showModal("完美連線！恭喜你完成了『趣味配對挑戰』，學會了所有核心學科的英文單字！");
+                    }, 500);
+                }
+            } else {
+                // 配對失敗，清除選取，並播放短暫的視覺提醒
+                playSound("wrong");
+                const wBtn = selectedWordBtn;
+                const dBtn = selectedDescBtn;
+
+                wBtn.classList.add("border-rose-500", "bg-rose-950/40");
+                dBtn.classList.add("border-rose-500", "bg-rose-950/40");
+
+                selectedWordBtn = null;
+                selectedDescBtn = null;
+
+                setTimeout(() => {
+                    wBtn.classList.remove("border-rose-500", "bg-rose-950/40", "border-indigo-400", "bg-indigo-950/40");
+                    dBtn.classList.remove("border-rose-500", "bg-rose-950/40", "border-pink-400", "bg-pink-950/40");
+                }, 500);
+            }
+        }
+
+
+        /*=========================================
+        // 3. 迷宮追逐戰邏輯 (Maze Chase)
+        =========================================*/
+        const canvas = document.getElementById("maze-canvas");
+        const ctx = canvas.getContext("2d");
+
+        // 迷宮地圖格局：1 = 牆壁, 0 = 可通行通道
+        const mazeGrid = [
+            [1,1,1,1,1,1,1,1,1,1,1,1,1],
+            [1,0,0,0,0,0,1,0,0,0,0,0,1],
+            [1,0,1,1,0,1,1,1,0,1,1,0,1],
+            [1,0,1,0,0,0,0,0,0,0,1,0,1],
+            [1,0,0,0,1,1,0,1,1,0,0,0,1],
+            [1,1,1,0,1,0,0,0,1,0,1,1,1],
+            [1,0,0,0,1,0,1,0,1,0,0,0,1],
+            [1,1,1,0,1,0,0,0,1,0,1,1,1],
+            [1,0,0,0,1,1,0,1,1,0,0,0,1],
+            [1,0,1,0,0,0,0,0,0,0,1,0,1],
+            [1,0,1,1,0,1,1,1,0,1,1,0,1],
+            [1,0,0,0,0,0,1,0,0,0,0,0,1],
+            [1,1,1,1,1,1,1,1,1,1,1,1,1]
+        ];
+
+        const COLS = mazeGrid[0].length;
+        const ROWS = mazeGrid.length;
+
+        // 繪圖常數設定
+        let tileSize = 36; 
+
+        // 遊戲運行狀態
+        let mazeGameActive = false;
+        let score = 0;
+        let lives = 3;
+        let mazeTimer = 0;
+        let timerInterval = null;
+        let animationId = null;
+
+        // 題目狀態
+        let currentQuestWord = null;
+        let portalOptions = []; // 存放 4 個角落傳送門的單字
+
+        // 角色狀態
+        let player = {
+            gridX: 1,
+            gridY: 1,
+            x: 36 * 1 + 18,
+            y: 36 * 1 + 18,
+            targetX: 36 * 1 + 18,
+            targetY: 36 * 1 + 18,
+            speed: 3,
+            dirX: 0,
+            dirY: 0,
+            nextDirX: 0,
+            nextDirY: 0,
+            color: "#fbbf24", // 經典小黃
+            emoji: "😄"
+        };
+
+        // 幽靈怪獸 (巡邏與追趕)
+        let ghosts = [
+            { x: 0, y: 0, gridX: 11, gridY: 1, targetX: 0, targetY: 0, speed: 1.5, color: "#f87171", dirX: 0, dirY: 0, emoji: "👻" },
+            { x: 0, y: 0, gridX: 11, gridY: 11, targetX: 0, targetY: 0, speed: 1.5, color: "#ec4899", dirX: 0, dirY: 0, emoji: "😈" }
+        ];
+
+        // 角落「單字傳送門」四個地理座標
+        const portalPositions = [
+            { gridX: 1, gridY: 1, color: "rgba(168, 85, 247, 0.45)", textBorder: "#a855f7" }, // 左上
+            { gridX: 11, gridY: 1, color: "rgba(236, 72, 153, 0.45)", textBorder: "#ec4899" }, // 右上
+            { gridX: 1, gridY: 11, color: "rgba(59, 130, 246, 0.45)", textBorder: "#3b82f6" }, // 左下
+            { gridX: 11, gridY: 11, color: "rgba(16, 185, 129, 0.45)", textBorder: "#10b981" } // 右下
+        ];
+
+        // 初始化/重置迷宮數據
+        function resetMazeMode() {
+            stopMazeGameLoop();
+            score = 0;
+            lives = 3;
+            mazeTimer = 0;
+            document.getElementById("maze-score").innerText = score;
+            document.getElementById("maze-timer").innerText = "時間: 00s";
+            updateLivesUI();
+
+            // 調整 Canvas 適配大小
+            resizeCanvas();
+
+            // 顯示開始遮罩
+            document.getElementById("maze-overlay").classList.remove("hidden");
+            document.getElementById("maze-overlay-title").innerText = "學科學科 迷宮大追逐！";
+            document.getElementById("maze-overlay-desc").innerText = "躲避紅色與粉紅小怪獸，收集相符合的學科英文單字。";
+        }
+
+        // 滿血紅心控制 UI
+        function updateLivesUI() {
+            const container = document.getElementById("maze-lives-container");
+            container.innerHTML = "";
+            for (let i = 0; i < 3; i++) {
+                if (i < lives) {
+                    container.innerHTML += `<i class="fa-solid fa-heart text-pink-500 text-sm sm:text-lg animate-pulse"></i>`;
+                } else {
+                    container.innerHTML += `<i class="fa-regular fa-heart text-slate-700 text-sm sm:text-lg"></i>`;
+                }
+            }
+        }
+
+        // 自適應 Canvas 大小
+        function resizeCanvas() {
+            const containerWidth = canvas.parentElement.clientWidth;
+            canvas.width = 440;
+            canvas.height = 440;
+            tileSize = canvas.width / COLS;
+        }
+
+        window.addEventListener("resize", () => {
+            if (document.getElementById("sect-maze").classList.contains("hidden") === false) {
+                resizeCanvas();
+            }
+        });
+
+        // 生成下一題與四個傳送門單字
+        function generateNewQuestion() {
+            // 1. 隨機選出正確英文單字
+            const correctObj = wordData[Math.floor(Math.random() * wordData.length)];
+            currentQuestWord = correctObj.word;
+            document.getElementById("maze-quest-desc").innerText = correctObj.chinese;
+
+            // 2. 選出另外 3 個錯誤答案
+            let candidates = wordData.filter(item => item.word !== currentQuestWord);
+            candidates = candidates.sort(() => Math.random() - 0.5).slice(0, 3);
+
+            // 3. 組成 4 個選項並隨機打亂放到角落門
+            const combined = [correctObj, ...candidates].sort(() => Math.random() - 0.5);
+            portalOptions = combined.map(item => item.word);
+
+            // 當生完新題目後，把玩家從門的重生點挪走，避免直接死亡或得分
+            player.gridX = 6;
+            player.gridY = 6;
+            player.x = player.targetX = player.gridX * tileSize + tileSize / 2;
+            player.y = player.targetY = player.gridY * tileSize + tileSize / 2;
+            player.dirX = player.dirY = player.nextDirX = player.nextDirY = 0;
+
+            // 同步幽靈隨機分配到中下及中上位置
+            ghosts[0].gridX = 6;
+            ghosts[0].gridY = 3;
+            ghosts[0].x = ghosts[0].targetX = ghosts[0].gridX * tileSize + tileSize / 2;
+            ghosts[0].y = ghosts[0].targetY = ghosts[0].gridY * tileSize + tileSize / 2;
+            ghosts[0].dirX = ghosts[0].dirY = 0;
+
+            ghosts[1].gridX = 6;
+            ghosts[1].gridY = 9;
+            ghosts[1].x = ghosts[1].targetX = ghosts[1].gridX * tileSize + tileSize / 2;
+            ghosts[1].y = ghosts[1].targetY = ghosts[1].gridY * tileSize + tileSize / 2;
+            ghosts[1].dirX = ghosts[1].dirY = 0;
+        }
+
+        // 開始進行迷宮遊戲
+        function startMazeGame() {
+            playSound("click");
+            document.getElementById("maze-overlay").classList.add("hidden");
+            mazeGameActive = true;
+            lives = 3;
+            score = 0;
+            mazeTimer = 0;
+            document.getElementById("maze-score").innerText = score;
+            updateLivesUI();
+            
+            // 生成題目
+            generateNewQuestion();
+
+            // 計時器
+            if (timerInterval) clearInterval(timerInterval);
+            timerInterval = setInterval(() => {
+                if (mazeGameActive) {
+                    mazeTimer++;
+                    document.getElementById("maze-timer").innerText = `時間: ${mazeTimer < 10 ? '0' + mazeTimer : mazeTimer}s`;
+                }
+            }, 1000);
+
+            // 開啟繪圖迴圈
+            stopMazeGameLoop();
+            tick();
+        }
+
+        function stopMazeGameLoop() {
+            if (animationId) cancelAnimationFrame(animationId);
+            if (timerInterval) clearInterval(timerInterval);
+        }
+
+        // 操作控制：支援鍵盤方向鍵
+        window.addEventListener("keydown", (e) => {
+            if (!mazeGameActive) return;
+
+            if (e.key === "ArrowUp" || e.key.toLowerCase() === "w") {
+                player.nextDirX = 0; player.nextDirY = -1;
+                e.preventDefault();
+            } else if (e.key === "ArrowDown" || e.key.toLowerCase() === "s") {
+                player.nextDirX = 0; player.nextDirY = 1;
+                e.preventDefault();
+            } else if (e.key === "ArrowLeft" || e.key.toLowerCase() === "a") {
+                player.nextDirX = -1; player.nextDirY = 0;
+                e.preventDefault();
+            } else if (e.key === "ArrowRight" || e.key.toLowerCase() === "d") {
+                player.nextDirX = 1; player.nextDirY = 0;
+                e.preventDefault();
+            }
+        });
+
+        // 綁定虛擬搖桿
+        function bindDPadBtn(btnId, dx, dy) {
+            const btn = document.getElementById(btnId);
+            const handlePress = (e) => {
+                e.preventDefault();
+                if (!mazeGameActive) return;
+                player.nextDirX = dx;
+                player.nextDirY = dy;
+            };
+            btn.addEventListener("touchstart", handlePress, {passive: false});
+            btn.addEventListener("mousedown", handlePress);
+        }
+        bindDPadBtn("btn-up", 0, -1);
+        bindDPadBtn("btn-down", 0, 1);
+        bindDPadBtn("btn-left", -1, 0);
+        bindDPadBtn("btn-right", 1, 0);
+
+
+        /*=========================================
+        // 迷宮核心運行迴圈
+        =========================================*/
+        function tick() {
+            if (!mazeGameActive) return;
+
+            updatePlayer();
+            updateGhosts();
+            checkCollisions();
+
+            // 渲染
+            drawMaze();
+
+            animationId = requestAnimationFrame(tick);
+        }
+
+        // 碰撞與出界判定
+        function canMoveTo(gx, gy) {
+            if (gx < 0 || gx >= COLS || gy < 0 || gy >= ROWS) return false;
+            return mazeGrid[gy][gx] === 0;
+        }
+
+        // 更新玩家位置（基於格子的流暢移動插值）
+        function updatePlayer() {
+            // 當玩家抵達當前格子的正中心，才允許改變前進方向或繼續往前
+            if (player.x === player.targetX && player.y === player.targetY) {
+                // 檢查是否可以轉向預備的 nextDir
+                if (player.nextDirX !== 0 || player.nextDirY !== 0) {
+                    if (canMoveTo(player.gridX + player.nextDirX, player.gridY + player.nextDirY)) {
+                        player.dirX = player.nextDirX;
+                        player.dirY = player.nextDirY;
+                    }
+                }
+
+                // 往前推
+                if (player.dirX !== 0 || player.dirY !== 0) {
+                    if (canMoveTo(player.gridX + player.dirX, player.gridY + player.dirY)) {
+                        player.gridX += player.dirX;
+                        player.gridY += player.dirY;
+                        player.targetX = player.gridX * tileSize + tileSize / 2;
+                        player.targetY = player.gridY * tileSize + tileSize / 2;
+                    } else {
+                        player.dirX = 0;
+                        player.dirY = 0;
+                    }
+                }
+            } else {
+                // 插值往 target 靠近
+                if (player.x < player.targetX) {
+                    player.x = Math.min(player.x + player.speed, player.targetX);
+                } else if (player.x > player.targetX) {
+                    player.x = Math.max(player.x - player.speed, player.targetX);
+                }
+
+                if (player.y < player.targetY) {
+                    player.y = Math.min(player.y + player.speed, player.targetY);
+                } else if (player.y > player.targetY) {
+                    player.y = Math.max(player.y - player.speed, player.targetY);
+                }
+            }
+        }
+
+        // 更新小幽靈（採用隨機尋路，遇到岔路隨機轉向）
+        function updateGhosts() {
+            ghosts.forEach(ghost => {
+                if (ghost.x === ghost.targetX && ghost.y === ghost.targetY) {
+                    // 到達中心點，決策新的方向
+                    const directions = [
+                        { dx: 0, dy: -1 }, // 上
+                        { dx: 0, dy: 1 },  // 下
+                        { dx: -1, dy: 0 }, // 左
+                        { dx: 1, dy: 0 }   // 右
+                    ];
+
+                    // 找出所有可行的方向（排除與當前反方向的死路，優先前行）
+                    let validMoves = directions.filter(dir => {
+                        // 排除回頭路以避免死板左右橫跳 (除非是死胡同)
+                        if (ghost.dirX !== 0 && dir.dx === -ghost.dirX) return false;
+                        if (ghost.dirY !== 0 && dir.dy === -ghost.dirY) return false;
+                        return canMoveTo(ghost.gridX + dir.dx, ghost.gridY + dir.dy);
+                    });
+
+                    // 若被死胡同卡住，則接受所有可走方位 (含回頭路)
+                    if (validMoves.length === 0) {
+                        validMoves = directions.filter(dir => canMoveTo(ghost.gridX + dir.dx, ghost.gridY + dir.dy));
+                    }
+
+                    if (validMoves.length > 0) {
+                        const chosen = validMoves[Math.floor(Math.random() * validMoves.length)];
+                        ghost.dirX = chosen.dx;
+                        ghost.dirY = chosen.dy;
+                        ghost.gridX += ghost.dirX;
+                        ghost.gridY += ghost.dirY;
+                        ghost.targetX = ghost.gridX * tileSize + tileSize / 2;
+                        ghost.targetY = ghost.gridY * tileSize + tileSize / 2;
+                    }
+                } else {
+                    // 動態走過去
+                    if (ghost.x < ghost.targetX) {
+                        ghost.x = Math.min(ghost.x + ghost.speed, ghost.targetX);
+                    } else if (ghost.x > ghost.targetX) {
+                        ghost.x = Math.max(ghost.x - ghost.speed, ghost.targetX);
+                    }
+
+                    if (ghost.y < ghost.targetY) {
+                        ghost.y = Math.min(ghost.y + ghost.speed, ghost.targetY);
+                    } else if (ghost.y > ghost.targetY) {
+                        ghost.y = Math.max(ghost.y - ghost.speed, ghost.targetY);
+                    }
+                }
+            });
+        }
+
+        // 判定玩家碰觸幽靈或進入單字門
+        function checkCollisions() {
+            // 1. 與幽靈的觸摸檢測
+            ghosts.forEach(ghost => {
+                const dx = player.x - ghost.x;
+                const dy = player.y - ghost.y;
+                const dist = Math.sqrt(dx*dx + dy*dy);
+                // 碰撞極限距離為 0.7 個單元格
+                if (dist < tileSize * 0.7) {
+                    playSound("wrong");
+                    lives--;
+                    updateLivesUI();
+
+                    if (lives <= 0) {
+                        // 遊戲結束
+                        mazeGameActive = false;
+                        stopMazeGameLoop();
+                        document.getElementById("maze-overlay").classList.remove("hidden");
+                        document.getElementById("maze-overlay-title").innerText = "🤪 挑戰結束！";
+                        document.getElementById("maze-overlay-desc").innerText = `你的最後得分是 ${score} 分。別氣餒，再試一次可以拿更高分喔！`;
+                    } else {
+                        // 閃爍一下並重置玩家
+                        player.gridX = 6;
+                        player.gridY = 6;
+                        player.x = player.targetX = player.gridX * tileSize + tileSize / 2;
+                        player.y = player.targetY = player.gridY * tileSize + tileSize / 2;
+                        player.dirX = player.dirY = player.nextDirX = player.nextDirY = 0;
+                    }
+                }
+            });
+
+            // 2. 與角落「英文單字門」的接觸
+            if (player.x === player.targetX && player.y === player.targetY) {
+                portalPositions.forEach((portal, idx) => {
+                    if (player.gridX === portal.gridX && player.gridY === portal.gridY) {
+                        const targetWord = portalOptions[idx];
+                        if (targetWord === currentQuestWord) {
+                            // 答對了！
+                            playSound("success");
+                            score += 10;
+                            document.getElementById("maze-score").innerText = score;
+                            
+                            // 判斷是否全對或達標 (例如拿 40 分)
+                            if (score >= 40) {
+                                playSound("win");
+                                mazeGameActive = false;
+                                stopMazeGameLoop();
+                                document.getElementById("maze-overlay").classList.remove("hidden");
+                                document.getElementById("maze-overlay-title").innerText = "🏆 稱霸迷宮！";
+                                document.getElementById("maze-overlay-desc").innerText = `你獲得了 ${score} 分，並完全熟記了所有的學科英文！`;
+                            } else {
+                                generateNewQuestion();
+                            }
+                        } else {
+                            // 答錯，被反彈，並放錯音效
+                            playSound("wrong");
+                            // 往中心反彈
+                            player.gridX = 6;
+                            player.gridY = 6;
+                            player.x = player.targetX = player.gridX * tileSize + tileSize / 2;
+                            player.y = player.targetY = player.gridY * tileSize + tileSize / 2;
+                            player.dirX = player.dirY = player.nextDirX = player.nextDirY = 0;
+                        }
+                    }
+                });
+            }
+        }
+
+        // 畫布渲染
+        function drawMaze() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // 1. 繪製精緻迷宮牆壁
+            for (let r = 0; r < ROWS; r++) {
+                for (let c = 0; c < COLS; c++) {
+                    if (mazeGrid[r][c] === 1) {
+                        // 牆壁
+                        ctx.fillStyle = "#1e293b";
+                        ctx.fillRect(c * tileSize, r * tileSize, tileSize, tileSize);
+                        // 內壁邊框增加立體感
+                        ctx.strokeStyle = "#334155";
+                        ctx.lineWidth = 1.5;
+                        ctx.strokeRect(c * tileSize + 1, r * tileSize + 1, tileSize - 2, tileSize - 2);
+                    } else {
+                        // 走道背景
+                        ctx.fillStyle = "#020617";
+                        ctx.fillRect(c * tileSize, r * tileSize, tileSize, tileSize);
+                    }
+                }
+            }
+
+            // 2. 繪製四個角落門與單字
+            portalPositions.forEach((portal, idx) => {
+                const wordText = portalOptions[idx] || "";
+                const px = portal.gridX * tileSize;
+                const py = portal.gridY * tileSize;
+
+                // 彩色傳送底圈
+                ctx.fillStyle = portal.color;
+                ctx.beginPath();
+                ctx.arc(px + tileSize/2, py + tileSize/2, tileSize * 0.45, 0, Math.PI * 2);
+                ctx.fill();
+
+                // 畫出文字
+                ctx.font = "bold 11px Inter, sans-serif";
+                ctx.fillStyle = "#ffffff";
+                ctx.textAlign = "center";
+                ctx.textBaseline = "middle";
+                
+                // 繪製微發光文字外框
+                ctx.strokeStyle = portal.textBorder;
+                ctx.lineWidth = 3;
+                ctx.strokeText(wordText, px + tileSize/2, py + tileSize/2);
+                ctx.fillText(wordText, px + tileSize/2, py + tileSize/2);
+            });
+
+            // 3. 繪製幽靈
+            ghosts.forEach(ghost => {
+                ctx.font = `${tileSize * 0.7}px sans-serif`;
+                ctx.textAlign = "center";
+                ctx.textBaseline = "middle";
+                ctx.fillText(ghost.emoji, ghost.x, ghost.y);
+            });
+
+            // 4. 繪製玩家
+            ctx.font = `${tileSize * 0.75}px sans-serif`;
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.fillText(player.emoji, player.x, player.y);
+        }
+
+        /*=========================================
+        // 頁面初次載入初始化
+        =========================================*/
+        window.onload = function() {
+            // 初始化閃卡
+            updateFlashcardUI();
+        };
+    </script>
+</body>
+</html>
